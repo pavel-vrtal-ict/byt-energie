@@ -107,3 +107,109 @@
   color: var(--text-muted);
   font-size: 0.9rem;
 }
+
+.month-tabs {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+  scrollbar-width: thin;
+}
+
+.month-tab {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: var(--font);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.month-tab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.month-tab.active {
+  background: var(--accent-electric-dim);
+  border-color: var(--accent-electric);
+  color: var(--text);
+}
+
+.month-tab-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.month-tab-year {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.month-tab-cost {
+  font-size: 0.72rem;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 1rem;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.month-summary strong {
+  color: var(--text);
+  font-size: 1rem;
+  text-transform: capitalize;
+}
+
+.ms-cost {
+  margin-left: auto;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.entry-groups {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem 2rem;
+}
+
+.entry-groups .entry-group {
+  margin-bottom: 0;
+}
+
+@media (min-width: 860px) {
+  .entry-groups {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.entry-groups .entry {
+  padding: 0.5rem 0;
+}
+
+.entry-groups .entry-main {
+  gap: 0.75rem;
+}
+
+.entry-groups .entry-date {
+  min-width: 80px;
+}
