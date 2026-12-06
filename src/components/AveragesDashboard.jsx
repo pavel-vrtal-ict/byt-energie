@@ -10,52 +10,88 @@ import {
   Tooltip,
   ResponsiveContainer,
   Cell,
+  ReferenceLine,
+  Legend,
 } from 'recharts'
 import { formatMoney, formatNumber, formatDate, formatDateShort } from '../utils/format'
+import { buildIntervals, monthlyCosts, recentRate } from '../data/budget'
 import {
-  getAverageConsumptionPerDay,
   getConsumptionRateSeries,
   getLatestIntervalRate,
   getLifetimeAveragePerDay,
 } from '../data/consumption'
 import './AveragesDashboard.css'
 
-const PERIODS = [
-  { key: 'day', label: 'Den', days: 1 },
-  { key: 'week', label: 'Týden', days: 7 },
-  { key: 'month', label: 'Měsíc', days: 30 },
-  { key: 'year', label: 'Rok', days: 365 },
-]
+const MONTHS = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro']
 
-const PERIOD_BAR_OPACITY = { day: 1, week: 0.85, month: 0.7, year: 0.55 }
-
-function PeriodTooltip({ active, payload, unit, decimals, pricePerUnit }) {
+function MonthTooltip({ active, payload, advance }) {
   if (!active || !payload?.length) return null
   const p = payload[0].payload
-  if (!p.ok) {
-    return (
-      <div className="dash-tooltip">
-        <div className="dash-tooltip-label">{p.label}</div>
-        <div className="dash-tooltip-na">Není dost dat pro toto období</div>
-      </div>
-    )
-  }
+  const total = p.elec + p.water
   return (
     <div className="dash-tooltip">
       <div className="dash-tooltip-label">
-        {p.label}
-        {p.isPartial && <span className="dash-tooltip-pill">jen {formatNumber(p.effectiveWindowDays, 0, 1)} dní dat</span>}
+        {p.name}
+        {p.isPartial && <span className="dash-tooltip-pill">změřeno {p.measuredDays} z {p.daysInMonth ?? ''} dní</span>}
       </div>
-      <div className="dash-tooltip-value">
-        {formatNumber(p.perDay, decimals, decimals)} {unit}/den
-      </div>
-      <div className="dash-tooltip-detail">
-        Za období: {formatNumber(p.totalInWindow, decimals, decimals)} {unit}
-        {p.isPartial && ` (cíl ${p.days} dní)`}
-      </div>
-      <div className="dash-tooltip-detail">
-        Náklady: {formatMoney(p.perDay * pricePerUnit)}/den · {formatMoney(p.totalInWindow * pricePerUnit)} celkem
-      </div>
+      <div className="dash-tooltip-value">{formatMoney(Math.round(total))}</div>
+      <div className="dash-tooltip-detail">⚡ {formatMoney(Math.round(p.elec))} · 💧 {formatMoney(Math.round(p.water))}</div>
+      {advance > 0 && (
+        <div className={`dash-tooltip-detail ${total > advance ? 'neg' : 'pos'}`}>
+          {total > advance ? 'Nad zálohou o ' : 'Pod zálohou o '}
+          {formatMoney(Math.round(Math.abs(total - advance)))}
+        </div>
+      )}
+      {p.isCurrent && <div className="dash-tooltip-detail">Zbytek měsíce odhadnut podle posledních 30 dní</div>}
+      {p.isPartial && !p.isCurrent && <div className="dash-tooltip-detail">Neúplný měsíc, přepočteno na celý měsíc</div>}
+    </div>
+  )
+}
+
+function MonthlyCostChart({ months, advance }) {
+  if (months.length === 0) {
+    return <p className="dash-empty">Přidejte výchozí stav a alespoň jeden odečet, ať můžeme spočítat měsíční náklady.</p>
+  }
+  return (
+    <div className="dash-resource">
+      <header className="dash-resource-head">
+        <span className="dash-resource-icon" aria-hidden="true">📅</span>
+        <h3 className="dash-resource-title">Náklady po měsících</h3>
+        {advance > 0 && <span className="dash-resource-note">čára = měsíční záloha {formatMoney(advance)}</span>}
+      </header>
+      <ResponsiveContainer width="100%" height={260}>
+        <BarChart data={months} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+          <XAxis dataKey="short" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
+          <YAxis
+            tickFormatter={(v) => formatNumber(v, 0, 0)}
+            tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+            axisLine={false}
+            tickLine={false}
+            width={52}
+          />
+          <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} content={<MonthTooltip advance={advance} />} />
+          <Legend
+            formatter={(v) => <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{v}</span>}
+            iconType="circle"
+            iconSize={8}
+          />
+          <Bar dataKey="elec" name="Elektřina" stackId="c" fill="var(--accent-electric)">
+            {months.map((m) => (
+              <Cell key={m.key} fillOpacity={m.isPartial ? 0.4 : 0.95} />
+            ))}
+          </Bar>
+          <Bar dataKey="water" name="Voda" stackId="c" fill="var(--accent-water)" radius={[6, 6, 0, 0]}>
+            {months.map((m) => (
+              <Cell key={m.key} fillOpacity={m.isPartial ? 0.4 : 0.95} />
+            ))}
+          </Bar>
+          {advance > 0 && (
+            <ReferenceLine y={advance} stroke="var(--success)" strokeWidth={2} strokeDasharray="6 4" ifOverflow="extendDomain" />
+          )}
+        </BarChart>
+      </ResponsiveContainer>
+      <p className="dash-footnote">Světlejší sloupce jsou neúplné měsíce: rozběhnutý měsíc doplňujeme tempem posledních 30 dní, ostatní přepočítáváme ze změřených dní.</p>
     </div>
   )
 }
@@ -136,11 +172,8 @@ function ResourceCharts({
   unitLong,
   decimals,
   pricePerUnit,
-  periodData,
   rateSeries,
-  emptyMessage,
 }) {
-  const hasAnyPeriodData = periodData.some((d) => d.ok)
   const hasRateData = rateSeries.length > 0
 
   return (
@@ -152,35 +185,9 @@ function ResourceCharts({
         <h3 className="dash-resource-title">{title}</h3>
       </header>
 
-      <div className="dash-charts">
+      <div className="dash-charts-single">
         <div className="dash-chart-block">
-          <div className="dash-chart-title">Průměr za období ({unit}/den)</div>
-          {!hasAnyPeriodData ? (
-            <p className="dash-empty">{emptyMessage}</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={periodData} margin={{ top: 12, right: 16, left: 0, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 12 }} axisLine={false} tickLine={false} width={42} />
-                <Tooltip
-                  cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                  content={<PeriodTooltip unit={unit} decimals={decimals} pricePerUnit={pricePerUnit} />}
-                />
-                <Bar dataKey="perDay" radius={[8, 8, 0, 0]}>
-                  {periodData.map((d) => {
-                    const baseOpacity = PERIOD_BAR_OPACITY[d.key] ?? 1
-                    const fillOpacity = !d.ok ? 0.1 : d.isPartial ? Math.min(baseOpacity, 0.45) : baseOpacity
-                    return <Cell key={d.key} fill={`var(${accentVar})`} fillOpacity={fillOpacity} />
-                  })}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-
-        <div className="dash-chart-block">
-          <div className="dash-chart-title">Vývoj denní spotřeby mezi odečty ({unit}/den)</div>
+          <div className="dash-chart-title">Denní spotřeba mezi odečty ({unit}/den)</div>
           {!hasRateData ? (
             <p className="dash-empty">Pro vykreslení vývoje potřebujeme alespoň dva odečty (nebo výchozí stav + odečet).</p>
           ) : (
@@ -219,37 +226,40 @@ function ResourceCharts({
 export function AveragesDashboard({ data }) {
   const { electricity, water, pricePerKwh, pricePerM3, initialElectricity, initialWater, initialDate } = data
 
-  const elecPeriods = useMemo(() => {
-    return PERIODS.map(({ key, label, days }) => {
-      const r = getAverageConsumptionPerDay(electricity, initialElectricity, initialDate, days)
+  const months = useMemo(() => {
+    const res = [
+      { key: 'elec', intervals: buildIntervals(electricity, initialElectricity, initialDate), price: pricePerKwh },
+      { key: 'water', intervals: buildIntervals(water, initialWater, initialDate), price: pricePerM3 },
+    ]
+    const rows = monthlyCosts(res)
+    const lastKey = rows.length ? rows[rows.length - 1].key : null
+    return rows.map((m) => {
+      // Rozběhnutý (poslední) měsíc: změřené dny + zbytek tempem posledních 30 dní.
+      // Neúplný první měsíc (před výchozím stavem): přepočet ze změřených dní.
+      const full = (k) => {
+        const r = res.find((x) => x.key === k)
+        const measured = m.measured[k] ?? 0
+        const cost = m.cost[k] ?? 0
+        if (measured >= m.daysInMonth) return cost
+        if (m.key === lastKey) return cost + (m.daysInMonth - measured) * recentRate(r.intervals, 30) * r.price
+        return measured > 0 ? (cost / measured) * m.daysInMonth : 0
+      }
       return {
-        key,
-        label,
-        days,
-        perDay: r.hasEnoughData ? r.avgPerDay : 0,
-        totalInWindow: r.totalInWindow,
-        effectiveWindowDays: r.effectiveWindowDays,
-        isPartial: r.isPartial,
-        ok: r.hasEnoughData,
+        key: m.key,
+        name: `${MONTHS[m.month - 1]} ${m.year}`,
+        short: `${MONTHS[m.month - 1]}${m.month === 1 ? ` ${String(m.year).slice(2)}` : ''}`,
+        elec: full('elec'),
+        water: full('water'),
+        isPartial: m.isPartial,
+        isCurrent: m.key === lastKey && m.isPartial,
+        measuredDays: m.measuredDays,
+        daysInMonth: m.daysInMonth,
       }
     })
-  }, [electricity, initialElectricity, initialDate])
+  }, [electricity, water, initialElectricity, initialWater, initialDate, pricePerKwh, pricePerM3])
 
-  const waterPeriods = useMemo(() => {
-    return PERIODS.map(({ key, label, days }) => {
-      const r = getAverageConsumptionPerDay(water, initialWater, initialDate, days)
-      return {
-        key,
-        label,
-        days,
-        perDay: r.hasEnoughData ? r.avgPerDay : 0,
-        totalInWindow: r.totalInWindow,
-        effectiveWindowDays: r.effectiveWindowDays,
-        isPartial: r.isPartial,
-        ok: r.hasEnoughData,
-      }
-    })
-  }, [water, initialWater, initialDate])
+  const advanceForChart =
+    data.advanceIncludesElectricity && data.advanceIncludesWater ? data.advanceMonthly : 0
 
   const elecRateSeries = useMemo(() => {
     const series = getConsumptionRateSeries(electricity, initialElectricity, initialDate)
@@ -305,6 +315,9 @@ export function AveragesDashboard({ data }) {
         />
       </div>
 
+      <MonthlyCostChart months={months} advance={advanceForChart} />
+
+      <div className="dash-charts">
       <ResourceCharts
         title="Elektřina"
         icon="⚡"
@@ -313,9 +326,7 @@ export function AveragesDashboard({ data }) {
         unitLong="kwh"
         decimals={2}
         pricePerUnit={pricePerKwh}
-        periodData={elecPeriods}
         rateSeries={elecRateSeries}
-        emptyMessage="Přidejte výchozí stav a alespoň jeden odečet, ať můžeme spočítat průměry."
       />
 
       <ResourceCharts
@@ -326,16 +337,10 @@ export function AveragesDashboard({ data }) {
         unitLong="m3"
         decimals={3}
         pricePerUnit={pricePerM3}
-        periodData={waterPeriods}
         rateSeries={waterRateSeries}
-        emptyMessage="Přidejte výchozí stav a alespoň jeden odečet, ať můžeme spočítat průměry."
       />
 
-      <p className="dash-footnote">
-        Spotřeba mezi odečty je rozpočítána do dnů a sečtena podle překryvu s daným oknem (Den / Týden / Měsíc / Rok).
-        Pokud nemáte dost dat na celé okno, zkrátí se na skutečný rozsah – takové sloupce jsou světlejší a v tooltipu
-        je uvedeno „jen X dní dat“.
-      </p>
+      </div>
     </section>
   )
 }

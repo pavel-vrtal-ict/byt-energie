@@ -8,12 +8,13 @@ import {
   deleteWaterEntry,
   updatePrices,
   updateInitialState,
+  updateBudgetSettings,
 } from './data/storage'
 import { Header } from './components/Header'
 import { PriceSettings } from './components/PriceSettings'
 import { InitialStateSettings } from './components/InitialStateSettings'
 import { AddEntryForm } from './components/AddEntryForm'
-import { SummaryCards } from './components/SummaryCards'
+import { BudgetPanel } from './components/BudgetPanel'
 import { AveragesDashboard } from './components/AveragesDashboard'
 import { EntryList } from './components/EntryList'
 import { BackupRestore } from './components/BackupRestore'
@@ -50,6 +51,10 @@ function App() {
     setData((d) => updateInitialState(d, state))
   }, [])
 
+  const handleUpdateBudget = useCallback((settings) => {
+    setData((d) => updateBudgetSettings(d, settings))
+  }, [])
+
   const handleRestoreBackup = useCallback((restored) => {
     setData(restored)
   }, [])
@@ -58,15 +63,15 @@ function App() {
     <div className="app">
       <Header />
       <main className="main">
-        <SummaryCards data={data} />
-
-        <section className="section dashboard-section" aria-label="Průměrná spotřeba a grafy">
-          <h2>Přehled spotřeby</h2>
-          <AveragesDashboard data={data} />
-        </section>
+        <BudgetPanel data={data} onSaveSettings={handleUpdateBudget} />
 
         <section className="section form-section">
           <AddEntryForm onAddElectricity={handleAddElectricity} onAddWater={handleAddWater} />
+        </section>
+
+        <section className="section dashboard-section" aria-label="Spotřeba a grafy">
+          <h2>Spotřeba</h2>
+          <AveragesDashboard data={data} />
         </section>
 
         <div className="settings-grid">

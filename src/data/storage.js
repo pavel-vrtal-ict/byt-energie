@@ -8,6 +8,20 @@ const defaultData = {
   initialDate: null,
   electricity: [],
   water: [],
+  advanceMonthly: 4000,
+  billingStart: null, // když chybí, bere se datum výchozího stavu
+  advanceIncludesElectricity: true,
+  advanceIncludesWater: true,
+}
+
+function normalizeBudget(parsed) {
+  const adv = Number(parsed.advanceMonthly)
+  return {
+    advanceMonthly: parsed.advanceMonthly != null && !Number.isNaN(adv) && adv >= 0 ? adv : defaultData.advanceMonthly,
+    billingStart: parsed.billingStart && /^\d{4}-\d{2}-\d{2}$/.test(parsed.billingStart) ? parsed.billingStart : null,
+    advanceIncludesElectricity: parsed.advanceIncludesElectricity !== false,
+    advanceIncludesWater: parsed.advanceIncludesWater !== false,
+  }
 }
 
 export function loadData() {
@@ -23,6 +37,7 @@ export function loadData() {
       initialElectricity: parsed.initialElectricity != null ? Number(parsed.initialElectricity) : null,
       initialWater: parsed.initialWater != null ? Number(parsed.initialWater) : null,
       initialDate: parsed.initialDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.initialDate) ? parsed.initialDate : null,
+      ...normalizeBudget(parsed),
     }
   } catch {
     return { ...defaultData }
@@ -78,6 +93,10 @@ export function updateInitialState(data, { initialElectricity, initialWater, ini
   }
 }
 
+export function updateBudgetSettings(data, settings) {
+  return { ...data, ...normalizeBudget({ ...data, ...settings }) }
+}
+
 function mergeFromParsed(parsed) {
   if (!parsed || typeof parsed !== 'object') throw new Error('Neplatný soubor')
   return {
@@ -90,6 +109,7 @@ function mergeFromParsed(parsed) {
     initialDate: parsed.initialDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.initialDate) ? parsed.initialDate : null,
     pricePerKwh: parsed.pricePerKwh != null ? Number(parsed.pricePerKwh) : defaultData.pricePerKwh,
     pricePerM3: parsed.pricePerM3 != null ? Number(parsed.pricePerM3) : defaultData.pricePerM3,
+    ...normalizeBudget(parsed),
   }
 }
 

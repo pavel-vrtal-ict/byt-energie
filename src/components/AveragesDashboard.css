@@ -203,7 +203,7 @@
 
 @media (min-width: 900px) {
   .dash-charts {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -288,3 +288,17 @@
   border-radius: 999px;
   color: var(--text-muted);
 }
+
+.dash-charts-single {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-resource-note {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.dash-tooltip-detail.pos { color: #4ade80; }
+.dash-tooltip-detail.neg { color: #f87171; }
